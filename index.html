@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Kod - Fayllarni Bog'lash (AnonFiles)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);padding:20px;min-height:100vh;}
+.container{max-width:1200px;margin:0 auto;}
+h1{color:white;text-align:center;margin-bottom:30px;}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:30px;}
+.card{background:white;border-radius:20px;padding:30px;box-shadow:0 10px 30px rgba(0,0,0,0.3);}
+.tabs{display:flex;gap:10px;margin-bottom:20px;}
+.tab{flex:1;padding:12px;border:none;border-radius:12px;cursor:pointer;transition:all 0.3s;background:#e0e0e0;color:#666;font-weight:600;}
+.tab.active{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;transform:translateY(-2px);}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+textarea,input[type="file"]{width:100%;padding:15px;border-radius:12px;font-size:16px;margin-bottom:10px;}
+button{width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;cursor:pointer;font-weight:600;margin-top:10px;}
+.qr-output,.result-box{margin-top:20px;padding:20px;background:#f8f9fa;border-radius:12px;text-align:center;min-height:100px;}
+.progress{width:100%;height:6px;background:#e0e0e0;border-radius:3px;overflow:hidden;margin-top:10px;display:none;}
+.progress-bar{height:100%;background:linear-gradient(90deg,#667eea 0%,#764ba2 100%);width:0%;transition:width 0.3s;}
+.alert{padding:12px;border-radius:10px;margin-top:10px;font-size:14px;}
+.alert-success{background:#d4edda;color:#155724;border-left:5px solid #28a745;}
+.alert-info{background:#d1ecf1;color:#0c5460;border-left:5px solid #17a2b8;}
+.alert-warning{background:#fff3cd;color:#856404;border-left:5px solid #ffc107;}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🔗 QR Kod Yaratish va O'qish (AnonFiles)</h1>
+<div class="cards">
+<div class="card">
+<h2>📝 QR Kod Yaratish</h2>
+<div class="tabs">
+<button class="tab active" onclick="switchTab('text')">📄 Matn/URL</button>
+<button class="tab" onclick="switchTab('file')">📁 Fayl (4MB)</button>
+</div>
+<div id="textTab" class="tab-content active">
+<label>Matn yoki URL kiriting:</label>
+<textarea id="textInput" placeholder="Matn yoki URL..."></textarea>
+<button onclick="createQRFromText()">QR Kod Yaratish</button>
+</div>
+<div id="fileTab" class="tab-content">
+<label>Fayl tanlang (maks 4MB):</label>
+<input type="file" id="fileInput" onchange="showFileInfo()">
+<div id="fileInfoBox" class="alert alert-info" style="display:none;">
+<p>📄 Fayl: <span id="fileName">-</span></p>
+<p>📊 Hajmi: <span id="fileSize">-</span></p>
+<p>📋 Turi: <span id="fileType">-</span></p>
+</div>
+<div class="progress" id="progressBar"><div class="progress-bar" id="progressFill"></div></div>
+<button onclick="createQRFromFile()">Fayldan QR Yaratish</button>
+</div>
+<div id="qrOutput" class="qr-output"></div>
+</div>
+
+<div class="card">
+<h2>📷 QR Kod O'qish</h2>
+<button id="startScan" onclick="startScanner()">📸 Kamerani Yoqish</button>
+<button id="stopScan" onclick="stopScanner()" style="display:none;background:#dc3545;">⏹ To'xtatish</button>
+<div id="scannerStatus" style="margin-top:15px;"></div>
+<div id="reader"></div>
+<div id="resultBox" class="result-box"></div>
+</div>
+</div>
+</div>
+
+<script>
+let scanner=null,isScanning=false;
+function switchTab(tab){
+document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+if(tab==='text'){document.querySelectorAll('.tab')[0].classList.add('active');document.getElementById('textTab').classList.add('active');}
+else{document.querySelectorAll('.tab')[1].classList.add('active');document.getElementById('fileTab').classList.add('active');}
+document.getElementById('qrOutput').innerHTML='';
+}
+function showFileInfo(){
+const file=document.getElementById('fileInput').files[0];
+if(!file) return;
+document.getElementById('fileInfoBox').style.display='block';
+document.getElementById('fileName').textContent=file.name;
+const sizeMB=(file.size/(1024*1024)).toFixed(2);
+const sizeKB=(file.size/1024).toFixed(2);
+document.getElementById('fileSize').textContent=sizeMB>=1?sizeMB+' MB':sizeKB+' KB';
+document.getElementById('fileType').textContent=file.type||'Noma\'lum';
+if(file.size>4*1024*1024){alert('⚠️ Fayl 4MB dan katta!');document.getElementById('fileInput').value='';document.getElementById('fileInfoBox').style.display='none';}
+}
+function createQRFromText(){
+const text=document.getElementById('textInput').value.trim();
+const output=document.getElementById('qrOutput');
+if(!text){alert('❌ Iltimos, matn kiriting!'); return;}
+output.innerHTML='<p>⏳ Yaratilmoqda...</p>';
+setTimeout(()=>{
+output.innerHTML='';
+const canvas=document.createElement('canvas');
+output.appendChild(canvas);
+new QRious({element:canvas,value:text,size:400,level:'M',background:'#fff',foreground:'#000',padding:10});
+addDownloadButton(canvas);
+const info=document.createElement('div');info.className='alert alert-success';
+info.innerHTML=`✅ Tayyor!<br>Ma'lumot: ${text.length} belgi`;
+output.appendChild(info);
+},100);
+}
+async function createQRFromFile(){
+const fileInput=document.getElementById('fileInput');
+const file=fileInput.files[0];
+const output=document.getElementById('qrOutput');
+const progress=document.getElementById('progressBar');
+const progressFill=document.getElementById('progressFill');
+if(!file){alert('❌ Iltimos, fayl tanlang!');return;}
+output.innerHTML='<p>⏳ Fayl yuklanmoqda...</p>';
+progress.style.display='block';progressFill.style.width='20%';
+try{
+const formData=new FormData();
+formData.append('file',file);
+const response=await fetch('https://api.anonfiles.com/upload',{method:'POST',body:formData});
+progressFill.style.width='60%';
+const result=await response.json();
+if(!result.status||!result.data||!result.data.file||!result.data.file.url.full){throw new Error('❌ AnonFiles ga yuklash muvaffaqiyatsiz!');}
+progressFill.style.width='90%';
+output.innerHTML='';const canvas=document.createElement('canvas');output.appendChild(canvas);
+new QRious({element:canvas,value:result.data.file.url.full,size:400,level:'M',background:'#fff',foreground:'#000',padding:10});
+addDownloadButton(canvas);
+const info=document.createElement('div');info.className='alert alert-success';
+info.innerHTML=`✅ Tayyor!<br>Fayl: ${file.name}<br>🔗 Link: <a href="${result.data.file.url.full}" target="_blank">${result.data.file.url.full}</a>`;
+output.appendChild(info);
+progressFill.style.width='100%';
+setTimeout(()=>{progress.style.display='none';progressFill.style.width='0%';},500);
+}catch(error){output.innerHTML='<p style="color:red;">❌ Xatolik:'+error.message+'</p>';progress.style.display='none';console.error(error);}
+}
+function addDownloadButton(canvas){const btn=document.createElement('button');btn.textContent='💾 QR Kodni Yuklab Olish';btn.onclick=()=>{const link=document.createElement('a');link.download='qr-code.png';link.href=canvas.toDataURL();link.click();};document.getElementById('qrOutput').appendChild(btn);}
+async function startScanner(){if(isScanning)return;try{document.getElementById('startScan').disabled=true;scanner=new Html5Qrcode("reader");await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:300,height:300}},onScanSuccess,onScanError);isScanning=true;document.getElementById('startScan').style.display='none';document.getElementById('stopScan').style.display='block';updateScannerStatus('active','✅ Kamera faol - QR kodni yaqinlashtiring');}catch(error){alert('❌ Kamera ishga tushmadi: '+error);document.getElementById('startScan').disabled=false;updateScannerStatus('inactive','❌ Kamera xatosi');}}
+async function stopScanner(){if(!isScanning||!scanner)return;try{await scanner.stop();scanner.clear();isScanning=false;document.getElementById('startScan').style.display='block';document.getElementById('stopScan').style.display='none';document.getElementById('startScan').disabled=false;updateScannerStatus('inactive','⏹ Kamera o\'chirildi');}catch(e){console.error(e);}}
+function onScanSuccess(data){const box=document.getElementById('resultBox');box.style.display='block';box.innerHTML='🔗 '+data;updateScannerStatus('active','✅ QR kod o\'qildi!');}
+function onScanError(error){}
+function updateScannerStatus(type,message){const status=document.getElementById('scannerStatus');status.textContent=message;}
+window.addEventListener('beforeunload',()=>{if(isScanning)stopScanner();});
+</script>
+</body>
+</html>
